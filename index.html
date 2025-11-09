@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raw Material Inventory Management</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/lucide-react.js"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f6; /* A very light green-gray */
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; /* slate-300 */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; /* slate-400 */
+        }
+        .low-stock {
+            background-color: #fef2f2; /* red-50 */
+            color: #b91c1c; /* red-700 */
+            font-weight: 500;
+        }
+        .low-stock:hover {
+             background-color: #fee2e2; /* red-100 */
+        }
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        @keyframes slideInUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeOutDown {
+            from { transform: translateY(0); opacity: 1; }
+            to { transform: translateY(20px); opacity: 0; }
+        }
+        .modal-bg.open { animation: fadeIn 0.3s ease-out forwards; }
+        .modal-bg.close { animation: fadeOut 0.3s ease-in forwards; }
+        .modal-content.open { animation: slideInUp 0.3s ease-out forwards; }
+        .modal-content.close { animation: fadeOutDown 0.3s ease-in forwards; }
+
+        /* Toast Animation */
+        @keyframes toastIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes toastOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        .toast-in {
+            animation: toastIn 0.5s ease-out forwards;
+        }
+        .toast-out {
+            animation: toastOut 0.5s ease-in forwards;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 space-y-2"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-[100] hidden">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-white"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+
+        <!-- Header -->
+        <header class="mb-6 flex flex-col sm:flex-row justify-between items-center">
+            <h1 class="text-3xl font-bold text-gray-800">Raw Material Inventory</h1>
+            <div class="text-sm text-gray-500 mt-2 sm:mt-0">
+                User ID: <span id="user-id-display" class="font-medium">Not logged in</span>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="mb-6 bg-white rounded-lg shadow-sm p-2 flex flex-wrap gap-2">
+            <button data-view="dashboard" class="nav-button flex-1 text-sm sm:text-base px-4 py-2 font-medium rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-150">
+                Dashboard
+            </button>
+            <button data-view="inventory" class="nav-button flex-1 text-sm sm:text-base px-4 py-2 font-medium rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-150">
+                Inventory
+            </button>
+            <button data-view="add" class="nav-button flex-1 text-sm sm:text-base px-4 py-2 font-medium rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-150">
+                Add Material
+            </button>
+            <button data-view="history" class="nav-button flex-1 text-sm sm:text-base px-4 py-2 font-medium rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-150">
+                History
+            </button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main id="view-container">
+
+            <!-- 1. Dashboard View (Feature 10) -->
+            <section id="dashboard-view" class="view-section hidden">
+                <!-- Stats Cards (FIXED: Removed 'Total Stock' card, updated grid) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 max-w-3xl mx-auto">
+                    <div class="bg-white p-6 rounded-lg shadow-md transition-all duration-300 ease-in-out hover:shadow-lg hover:scale-[1.03]">
+                        <h3 class="text-sm font-medium text-gray-500">Total Materials</h3>
+                        <p id="stat-total-materials" class="text-3xl font-semibold text-gray-900">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md transition-all duration-300 ease-in-out hover:shadow-lg hover:scale-[1.03]">
+                        <h3 class="text-sm font-medium text-gray-500">Low Stock Items</h3>
+                        <p id="stat-low-stock" class="text-3xl font-semibold text-red-600">0</p>
+                    </div>
+                </div>
+
+                <!-- Chart (Feature: Graphical Visualization) -->
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">Usage Trends</h2>
+                        <!-- FIXED: "All Materials" is no longer a valid option -->
+                        <select id="chart-material-filter" class="mt-2 sm:mt-0 p-2 border border-gray-300 rounded-md">
+                            <option value="all" disabled selected>Select a material to see its trend</option>
+                        </select>
+                    </div>
+                    <canvas id="usageChart" height="120"></canvas>
+                </div>
+            </section>
+
+            <!-- 2. Inventory View (Features 2, 4, 5, 6) -->
+            <section id="inventory-view" class="view-section hidden">
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Current Inventory</h2>
+                    <!-- Filters (Feature 6) -->
+                    <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                        <input type="text" id="search-inventory" placeholder="Search by name..." class="flex-grow p-2 border border-gray-300 rounded-md">
+                        <select id="filter-category-inventory" class="p-2 border border-gray-300 rounded-md">
+                            <option value="all">All Categories</option>
+                            <option value="Plastic">Plastic</option>
+                            <option value="Metal">Metal</option>
+                            <option value="Glass">Glass</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <button id="export-csv-button" class="px-4 py-2 bg-green-600 text-white font-medium rounded-md hover:bg-green-700 transition-all duration-150 active:scale-95">
+                            Export CSV
+                        </button>
+                    </div>
+                    <!-- Inventory Table -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Material</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                                    <!-- FIXED: Changed header from 'Quantity (kg)' -->
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Updated</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <!-- OPTIMIZATION: Event listener is now on this tbody -->
+                            <tbody id="inventory-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Rows will be injected by JS -->
+                                <tr>
+                                    <td colspan="5" class="px-6 py-4 text-center text-gray-500">No materials in inventory.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Add Material View (Features 1, 7) -->
+            <section id="add-view" class="view-section hidden">
+                <div class="bg-white p-6 rounded-lg shadow-md max-w-lg mx-auto">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Add New Raw Material</h2>
+                    <form id="add-material-form" class="space-y-4">
+                        <div>
+                            <label for="material-name" class="block text-sm font-medium text-gray-700">Material Name</label>
+                            <input type="text" id="material-name" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <div>
+                            <label for="material-category" class="block text-sm font-medium text-gray-700">Category (Type)</label>
+                            <select id="material-category" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm bg-white">
+                                <option value="Plastic">Plastic</option>
+                                <option value="Metal">Metal</option>
+                                <option value="Glass">Glass</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <!-- FIXED: Added Unit selection -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="material-quantity" class="block text-sm font-medium text-gray-700">Quantity</label>
+                                <input type="number" id="material-quantity" step="0.01" min="0" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                            </div>
+                            <div>
+                                <label for="material-unit" class="block text-sm font-medium text-gray-700">Unit</label>
+                                <select id="material-unit" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm bg-white">
+                                    <option value="kg">kg</option>
+                                    <option value="litres">litres</option>
+                                    <option value="pcs">pcs</option>
+                                    <option value="m">m</option>
+                                    <option value="other">other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="purchase-date" class="block text-sm font-medium text-gray-700">Purchase Date</label>
+                            <input type="date" id="purchase-date" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <div>
+                            <label for="supplier-name" class="block text-sm font-medium text-gray-700">Supplier Name (Optional)</label>
+                            <input type="text" id="supplier-name" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <div>
+                            <label for="material-cost" class="block text-sm font-medium text-gray-700">Total Cost (Optional)</label>
+                            <input type="number" id="material-cost" step="0.01" min="0" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition-all duration-150 active:scale-95">
+                            Add Material
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 4. History View (Features 3, 8) -->
+            <section id="history-view" class="view-section hidden">
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Material Usage History</h2>
+                    <!-- Filters (Feature 8) -->
+                    <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                        <select id="filter-material-history" class="p-2 border border-gray-300 rounded-md">
+                            <option value="all">All Materials</option>
+                        </select>
+                        <input type="date" id="filter-date-start" class="p-2 border border-gray-300 rounded-md">
+                        <input type="date" id="filter-date-end" class="p-2 border border-gray-300 rounded-md">
+                    </div>
+                    <!-- History Table -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Material</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                                    <!-- FIXED: Changed headers -->
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity Change</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">New Total</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes / Supplier</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Rows will be injected by JS -->
+                                <tr>
+                                    <td colspan="6" class="px-6 py-4 text-center text-gray-500">No history records found.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Update Stock Modal (Feature 2) -->
+    <div id="update-stock-modal" class="modal-bg fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50 p-4 hidden">
+        <div id="update-modal-content" class="modal-content bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-gray-900">Update Stock: <span id="update-modal-material-name" class="font-bold"></span></h3>
+                <button id="close-update-modal" class="text-gray-400 hover:text-gray-600">&times;</button>
+            </div>
+            <form id="update-stock-form">
+                <input type="hidden" id="update-material-id">
+                <!-- FIXED: Added span for unit -->
+                <p class="text-sm text-gray-600 mb-2">Current Quantity: <span id="update-modal-current-qty" class="font-medium">0</span> <span id="update-modal-unit" class="font-medium"></span></p>
+                <div class="space-y-4">
+                    <div>
+                        <!-- FIXED: Removed (kg) -->
+                        <label for="quantity-to-add" class="block text-sm font-medium text-gray-700">Quantity to Add</label>
+                        <!-- BUGFIX: Added disabled styling -->
+                        <input type="number" id="quantity-to-add" step="0.01" min="0" value="0" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label for="quantity-to-use" class="block text-sm font-medium text-gray-700">Quantity to Use</label>
+                        <!-- BUGFIX: Added disabled styling -->
+                        <input type="number" id="quantity-to-use" step="0.01" min="0" value="0" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label for="update-notes" class="block text-sm font-medium text-gray-700">Notes (e.g., Supplier or Project ID)</label>
+                        <input type="text" id="update-notes" placeholder="Optional" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                    <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition-all duration-150 active:scale-95">
+                        Update Quantity
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirm Archive Modal (FIXED) -->
+    <div id="delete-confirm-modal" class="modal-bg fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50 p-4 hidden">
+        <div id="delete-modal-content" class="modal-content bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-medium text-gray-900 mb-2">Confirm Archive</h3>
+            <p class="text-sm text-gray-600 mb-4">Are you sure you want to archive <span id="delete-modal-material-name" class="font-bold"></span>? This will hide it from the main inventory list. Past history records will be kept.</p>
+            <div class="flex justify-end gap-3">
+                <button id="cancel-delete-button" class="px-4 py-2 bg-gray-200 text-gray-800 font-medium rounded-md hover:bg-gray-300 transition-colors duration-150 active:scale-95">
+                    Cancel
+                </button>
+                <button id="confirm-delete-button" class="px-4 py-2 bg-yellow-600 text-white font-medium rounded-md hover:bg-yellow-700 transition-colors duration-150 active:scale-95">
+                    Archive
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            addDoc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection,
+            query,
+            where,
+            runTransaction,
+            serverTimestamp,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL STATE & CONFIG ---
+        let db, auth, app;
+        let userId = null;
+        let isAuthReady = false;
+        let materialsColRef, historyColRef;
+        let materialsUnsubscribe = null;
+        let historyUnsubscribe = null;
+
+        let inventory = []; // This will hold ALL items, including archived
+        let history = [];
+        let currentView = 'dashboard';
+        const LOW_STOCK_THRESHOLD = 10; // Feature 5
+        let materialChart = null;
+
+        // --- OPTIMIZATION: Cached DOM Elements ---
+        let inventoryTbody, historyTbody, searchInventoryInput, filterCategoryInput;
+        let filterMaterialHistoryInput, filterDateStartInput, filterDateEndInput, chartFilterInput;
+        let qtyAddInput, qtyUseInput, addMaterialForm;
+
+        // --- FIREBASE CONFIG & INITIALIZATION ---
+        
+        // User-provided Firebase Configuration
+        const firebaseConfig = {
+          apiKey: "AIzaSyBpMgi6qrxWAuKXO2J2QjYKV2xnsoxyecQ",
+          authDomain: "data-manager-e73a5.firebaseapp.com",
+          projectId: "data-manager-e73a5",
+          storageBucket: "data-manager-e73a5.firebasestorage.app",
+          messagingSenderId: "80002188485",
+          appId: "1:80002188485:web:03b69eef1039ea3619dcac",
+          measurementId: "G-1PED9TXVN8"
+        };
+        
+        // The 'appId' for the database path, derived from your config.
+        const appId = firebaseConfig.projectId;
+
+        // Log level for production (FIXED)
+        setLogLevel('error');
+
+        async function initializeFirebase() {
+            try {
+                // Initialize Firebase
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Set up auth listener
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        // User is signed in
+                        userId = user.uid;
+                        console.log('User signed in with UID:', userId);
+                        document.getElementById('user-id-display').textContent = userId;
+                        isAuthReady = true;
+                        
+                        // Define collection paths
+                        materialsColRef = collection(db, `artifacts/${appId}/users/${userId}/materials`);
+                        historyColRef = collection(db, `artifacts/${appId}/users/${userId}/materialHistory`);
+
+                        // Setup Firestore listeners
+                        setupFirestoreListeners();
+
+                        // FIX: Move initial view load here to prevent flash of empty content
+                        switchView('dashboard');
+                        
+                    } else {
+                        // User is signed out
+                        console.log('User is signed out.');
+                        userId = null;
+                        isAuthReady = false;
+                        document.getElementById('user-id-display').textContent = 'Not logged in';
+                        // Clean up listeners if user signs out
+                        if (materialsUnsubscribe) materialsUnsubscribe();
+                        if (historyUnsubscribe) historyUnsubscribe();
+                    }
+                    setLoading(false);
+                });
+
+                // Sign in the user
+                setLoading(true);
+                // FIX: Removed __initial_auth_token__ logic, rely only on anonymous sign-in
+                // as this is a standalone app with a hardcoded config.
+                console.log('Signing in anonymously...');
+                await signInAnonymously(auth);
+
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                showToast(`Error: ${error.message}`, 'error');
+                setLoading(false);
+            }
+        }
+
+        function setupFirestoreListeners() {
+            if (!isAuthReady) return;
+
+            // --- Inventory Listener ---
+            if (materialsUnsubscribe) materialsUnsubscribe();
+            materialsUnsubscribe = onSnapshot(materialsColRef, (snapshot) => {
+                inventory = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Sort by name
+                inventory.sort((a, b) => a.name.localeCompare(b.name));
+                
+                renderInventoryTable();
+                updateDashboardStats();
+                updateFilterDropdowns();
+                // FIX (Chart): Re-render chart on inventory change
+                renderUsageChart();
+            }, (error) => {
+                console.error("Error listening to inventory:", error);
+                showToast("Error fetching inventory.", 'error');
+            });
+
+            // --- History Listener ---
+            if (historyUnsubscribe) historyUnsubscribe();
+            historyUnsubscribe = onSnapshot(historyColRef, (snapshot) => {
+                history = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Sort by date descending (newest first)
+                history.sort((a, b) => b.timestamp.toMillis() - a.timestamp.toMillis());
+                
+                renderHistoryTable();
+                // FIX (Chart): Re-render chart on history change
+                renderUsageChart();
+            }, (error) => {
+                console.error("Error listening to history:", error);
+                showToast("Error fetching history.", 'error');
+            });
+        }
+
+        // --- UI & RENDERING FUNCTIONS ---
+
+        function renderInventoryTable() {
+            // OPTIMIZATION: Use cached elements
+            const searchTerm = searchInventoryInput.value.toLowerCase();
+            const filterCategory = filterCategoryInput.value;
+
+            // FIX: Filter out archived items
+            const filteredInventory = inventory.filter(item => {
+                const isNotArchived = !item.isArchived; // <-- FIX
+                const matchesSearch = item.name.toLowerCase().includes(searchTerm);
+                const matchesCategory = filterCategory === 'all' || item.category === filterCategory;
+                return isNotArchived && matchesSearch && matchesCategory;
+            });
+
+            if (filteredInventory.length === 0) {
+                inventoryTbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No materials found.</td></tr>`;
+                return;
+            }
+
+            inventoryTbody.innerHTML = filteredInventory.map(item => {
+                const isLowStock = item.quantity < LOW_STOCK_THRESHOLD; // Feature 5
+                const lastUpdated = item.lastUpdated ? item.lastUpdated.toDate().toLocaleDateString() : 'N/A';
+                
+                return `
+                    <tr class="${isLowStock ? 'low-stock' : 'hover:bg-gray-50'}">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm font-medium text-gray-900">${item.name}</div>
+                            ${isLowStock ? '<div class="text-xs font-semibold text-red-600">LOW STOCK</div>' : ''}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.category}</td>
+                        <!-- FIXED: Display quantity and unit -->
+                        <td class="px-6 py-4 whitespace-nowrap text-sm ${isLowStock ? 'font-bold text-red-700' : 'text-gray-900'}">
+                            ${item.quantity.toFixed(2)} ${item.unit}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${lastUpdated}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                            <!-- FIXED: Added data-unit -->
+                            <button data-id="${item.id}" data-name="${item.name}" data-qty="${item.quantity}" data-unit="${item.unit}" class="update-stock-btn px-3 py-1 bg-blue-100 text-blue-700 font-medium rounded-md hover:bg-blue-200 transition-all duration-150 active:scale-95 hover:shadow-sm">
+                                Update
+                            </button>
+                            <button data-id="${item.id}" data-name="${item.name}" class="delete-material-btn px-3 py-1 bg-yellow-100 text-yellow-700 font-medium rounded-md hover:bg-yellow-200 transition-all duration-150 active:scale-95 hover:shadow-sm">
+                                Archive
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            
+            // OPTIMIZATION: Event listeners are now delegated, no need to re-attach
+        }
+        
+        function renderHistoryTable() {
+            // OPTIMIZATION: Use cached elements
+            const filterMaterial = filterMaterialHistoryInput.value;
+            const filterStart = filterDateStartInput.value;
+            const filterEnd = filterDateEndInput.value;
+
+            // Filter data (Feature 8)
+            const filteredHistory = history.filter(item => {
+                const matchesMaterial = filterMaterial === 'all' || item.materialId === filterMaterial;
+                
+                let matchesDate = true;
+                const itemDate = item.timestamp.toDate();
+                if (filterStart) {
+                    matchesDate = matchesDate && itemDate >= new Date(filterStart);
+                }
+                if (filterEnd) {
+                    // Add 1 day to end date to make it inclusive
+                    const endDate = new Date(filterEnd);
+                    endDate.setDate(endDate.getDate() + 1);
+                    matchesDate = matchesDate && itemDate < endDate;
+                }
+                
+                return matchesMaterial && matchesDate;
+            });
+
+            if (filteredHistory.length === 0) {
+                historyTbody.innerHTML = `<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">No history records found.</td></tr>`;
+                return;
+            }
+
+            historyTbody.innerHTML = filteredHistory.map(item => {
+                const change = item.quantityChange;
+                const changeClass = change > 0 ? 'text-green-600' : 'text-red-600';
+                const changeSign = change > 0 ? '+' : '';
+                const actionClass = item.action === 'Purchased' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800';
+                const unit = item.unit || 'N/A'; // Handle older history items gracefully
+
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.timestamp.toDate().toLocaleString()}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${item.materialName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${actionClass}">
+                                ${item.action}
+                            </span>
+                        </td>
+                        <!-- FIXED: Display unit -->
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium ${changeClass}">
+                            ${changeSign}${change.toFixed(2)} ${unit}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${item.newQuantity.toFixed(2)} ${unit}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.notes || 'N/A'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateDashboardStats() {
+            // FIX: Filter out archived items from dashboard stats
+            const activeInventory = inventory.filter(item => !item.isArchived);
+            const totalMaterials = activeInventory.length;
+            // FIXED: Removed totalStock calculation
+            const lowStockItems = activeInventory.filter(item => item.quantity < LOW_STOCK_THRESHOLD).length;
+
+            document.getElementById('stat-total-materials').textContent = totalMaterials;
+            document.getElementById('stat-low-stock').textContent = lowStockItems;
+        }
+        
+        function updateFilterDropdowns() {
+            // OPTIMIZATION: Use cached elements
+            const historyFilter = filterMaterialHistoryInput;
+            const chartFilter = chartFilterInput;
+
+            // Save current values
+            const currentHistoryVal = historyFilter.value;
+            const currentChartVal = chartFilter.value;
+
+            // Clear existing options (except 'All')
+            historyFilter.innerHTML = '<option value="all">All Materials</option>';
+            // FIXED: Update chart filter prompt
+            chartFilter.innerHTML = '<option value="all" disabled selected>Select a material to see its trend</option>';
+
+            // Add options from inventory (FIX: Keep archived items for filtering)
+            inventory.forEach(item => {
+                const archivedTag = item.isArchived ? ' (Archived)' : '';
+                historyFilter.innerHTML += `<option value="${item.id}">${item.name} (${item.unit})${archivedTag}</option>`;
+                chartFilter.innerHTML += `<option value="${item.id}">${item.name} (${item.unit})${archivedTag}</option>`;
+            });
+
+            // Restore selected values
+            historyFilter.value = currentHistoryVal;
+            chartFilter.value = currentChartVal;
+        }
+        
+        function renderUsageChart() {
+            if (!isAuthReady) return; // Don't render if not ready
+
+            const ctx = document.getElementById('usageChart').getContext('2d');
+            const filterMaterialId = chartFilterInput.value; // OPTIMIZATION
+            
+            if (materialChart) {
+                materialChart.destroy(); // Clear previous chart
+            }
+
+            let chartData;
+            let chartLabel;
+            let unit = 'Units'; // Default unit
+
+            // FIXED: "All" is disabled, so if it's "all", do nothing.
+            if (filterMaterialId === 'all') {
+                // Optionally, display a message on the chart
+                materialChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: [], datasets: [] },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Please select a material from the dropdown to see its trend.'
+                            }
+                        }
+                    }
+                });
+                return;
+            }
+            
+            // --- Single Material Chart (Logic was OK) ---
+            const material = inventory.find(m => m.id === filterMaterialId);
+            if (!material) {
+                console.warn("Selected material for chart not found in inventory.");
+                return;
+            }
+            
+            chartLabel = material.name;
+            unit = material.unit; // Get unit
+            
+            // Get history, but sort chronological (oldest to newest)
+            const materialHistory = history
+                .filter(item => item.materialId === filterMaterialId)
+                .sort((a, b) => a.timestamp.toMillis() - b.timestamp.toMillis()); // Chronological
+            
+            chartData = {
+                labels: materialHistory.map(item => item.timestamp.toDate().toLocaleString()),
+                datasets: [{
+                    label: `Stock - ${chartLabel}`,
+                    data: materialHistory.map(item => item.newQuantity.toFixed(2)),
+                    borderColor: 'rgb(22, 163, 74)',
+                    backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                    fill: true,
+                    tension: 0.1,
+                    stepped: true // Show event steps
+                }]
+            };
+            
+            materialChart = new Chart(ctx, {
+                type: 'line',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                // FIXED: Dynamic Y-axis label
+                                text: `Quantity (${unit})`
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            },
+                            ticks: {
+                                maxTicksLimit: 10 // Prevent too many labels
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                }
+            });
+        }
+
+
+        // --- EVENT HANDLERS ---
+
+        // Add Material Form (Feature 1)
+        async function handleAddMaterialSubmit(e) {
+            e.preventDefault();
+            if (!isAuthReady) {
+                showToast("Not authenticated. Please wait.", 'error');
+                return;
+            }
+
+            setLoading(true);
+            
+            // BUGFIX: Add .trim()
+            const name = document.getElementById('material-name').value.trim();
+            const category = document.getElementById('material-category').value;
+            const quantity = parseFloat(document.getElementById('material-quantity').value);
+            const unit = document.getElementById('material-unit').value;
+            const purchaseDateStr = document.getElementById('purchase-date').value;
+            const supplier = document.getElementById('supplier-name').value;
+            const cost = parseFloat(document.getElementById('material-cost').value) || 0;
+            
+            // BUGFIX: Add quantity check
+            if (isNaN(quantity) || quantity <= 0) {
+                showToast("Quantity must be greater than zero.", 'error');
+                setLoading(false);
+                return;
+            }
+            
+            const purchaseDate = new Date(purchaseDateStr);
+            const timestamp = serverTimestamp();
+            
+            // Check if material already exists (name is already trimmed)
+            const existingMaterial = inventory.find(item => item.name.toLowerCase() === name.toLowerCase());
+            
+            try {
+                if (existingMaterial) {
+                    // --- Update existing material ---
+                    
+                    // FIXED: Check for unit consistency
+                    if (existingMaterial.unit !== unit) {
+                        showToast(`Error: '${name}' already exists with unit '${existingMaterial.unit}'. Cannot add with unit '${unit}'.`, 'error');
+                        setLoading(false);
+                        return;
+                    }
+                    
+                    const docRef = doc(db, materialsColRef.path, existingMaterial.id);
+                    const newQuantity = existingMaterial.quantity + quantity;
+                    
+                    await runTransaction(db, async (transaction) => {
+                        transaction.update(docRef, {
+                            quantity: newQuantity,
+                            lastUpdated: timestamp,
+                            isArchived: false // Un-archive on purchase
+                        });
+                        
+                        const historyDoc = {
+                            materialId: existingMaterial.id,
+                            materialName: existingMaterial.name,
+                            action: 'Purchased',
+                            quantityChange: quantity,
+                            newQuantity: newQuantity,
+                            unit: unit,
+                            notes: supplier || `Purchase on ${purchaseDateStr}`,
+                            timestamp: timestamp
+                        };
+                        transaction.set(doc(historyColRef), historyDoc);
+                    });
+                    
+                    showToast(`Updated stock for ${name}.`, 'success');
+
+                } else {
+                    // --- Add new material ---
+                    const newMaterial = {
+                        name,
+                        category,
+                        quantity,
+                        unit: unit,
+                        purchaseDate: purchaseDate,
+                        supplier,
+                        cost,
+                        lastUpdated: timestamp,
+                        createdAt: timestamp,
+                        isArchived: false
+                    };
+                    
+                    await runTransaction(db, async (transaction) => {
+                        const newDocRef = doc(collection(db, materialsColRef.path));
+                        transaction.set(newDocRef, newMaterial);
+                        
+                        const historyDoc = {
+                            materialId: newDocRef.id,
+                            materialName: name,
+                            action: 'Purchased',
+                            quantityChange: quantity,
+                            newQuantity: quantity,
+                            unit: unit,
+                            notes: supplier || `Initial purchase on ${purchaseDateStr}`,
+                            timestamp: timestamp
+                        };
+                        transaction.set(doc(historyColRef), historyDoc);
+                    });
+                    
+                    showToast(`Added new material: ${name}`, 'success');
+                }
+                
+                e.target.reset(); // Reset form
+                switchView('inventory'); // Switch to inventory view
+
+            } catch (error) {
+                console.error("Error adding/updating material:", error);
+                showToast(`Error: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Update Stock Form (Feature 2)
+        async function handleUpdateStockSubmit(e) {
+            e.preventDefault();
+            if (!isAuthReady) return;
+
+            setLoading(true);
+            const id = document.getElementById('update-material-id').value;
+            // OPTIMIZATION: Use cached elements
+            const addQty = parseFloat(qtyAddInput.value) || 0;
+            const useQty = parseFloat(qtyUseInput.value) || 0;
+            const notes = document.getElementById('update-notes').value;
+            
+            const change = addQty - useQty;
+            if (change === 0) {
+                showToast("No change in quantity.", 'warning');
+                setLoading(false);
+                return;
+            }
+
+            const docRef = doc(db, materialsColRef.path, id);
+            
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const materialDoc = await transaction.get(docRef);
+                    if (!materialDoc.exists()) {
+                        throw "Document does not exist!";
+                    }
+                    
+                    const materialData = materialDoc.data();
+                    const oldQuantity = materialData.quantity;
+                    const newQuantity = oldQuantity + change;
+                    
+                    if (newQuantity < 0) {
+                        throw "Stock cannot go below zero.";
+                    }
+                    
+                    transaction.update(docRef, {
+                        quantity: newQuantity,
+                        lastUpdated: serverTimestamp()
+                    });
+                    
+                    const action = change > 0 ? 'Purchased' : 'Used';
+                    const historyDoc = {
+                        materialId: id,
+                        materialName: materialData.name,
+                        action: action,
+                        quantityChange: change,
+                        newQuantity: newQuantity,
+                        unit: materialData.unit,
+                        notes: notes || (action === 'Purchased' ? 'Stock Added' : 'Stock Used'),
+                        timestamp: serverTimestamp()
+                    };
+                    transaction.set(doc(historyColRef), historyDoc);
+                });
+                
+                showToast("Stock updated successfully.", 'success');
+                closeUpdateModal();
+                e.target.reset();
+
+            } catch (error) {
+                console.error("Error updating stock:", error);
+                showToast(`Error: ${error.toString()}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Confirm Archive Button (FIXED)
+        async function handleConfirmArchive() {
+            if (!isAuthReady) return;
+            
+            const id = document.getElementById('confirm-delete-button').dataset.id;
+            if (!id) return;
+            
+            setLoading(true);
+            const docRef = doc(db, materialsColRef.path, id);
+            
+            try {
+                await updateDoc(docRef, {
+                    isArchived: true
+                });
+                showToast("Material archived successfully.", 'success');
+                closeDeleteModal();
+            } catch (error) {
+                console.error("Error archiving material:", error);
+                showToast(`Error: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Export to CSV (Feature 9)
+        function handleExportCSV() {
+            const activeInventory = inventory.filter(item => !item.isArchived);
+            if (activeInventory.length === 0) {
+                showToast("No active data to export.", 'warning');
+                return;
+            }
+            
+            const headers = "Name,Category,Quantity,Unit,Last Updated,Supplier,Cost\n";
+            const rows = activeInventory.map(item => {
+                const name = `"${item.name.replace(/"/g, '""')}"`;
+                const category = `"${item.category.replace(/"/g, '""')}"`;
+                const quantity = item.quantity;
+                const unit = `"${item.unit}"`;
+                const lastUpdated = item.lastUpdated ? item.lastUpdated.toDate().toISOString() : 'N/A';
+                const supplier = `"${(item.supplier || 'N/A').replace(/"/g, '""')}"`;
+                const cost = item.cost || 0;
+                return [name, category, quantity, unit, lastUpdated, supplier, cost].join(',');
+            }).join('\n');
+            
+            const csvContent = headers + rows;
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'inventory_export.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- OPTIMIZATION: Event Delegation ---
+        function setupTableListeners() {
+            inventoryTbody.addEventListener('click', (e) => {
+                const updateBtn = e.target.closest('.update-stock-btn');
+                const deleteBtn = e.target.closest('.delete-material-btn');
+
+                if (updateBtn) {
+                    const { id, name, qty, unit } = updateBtn.dataset;
+                    openUpdateModal(id, name, qty, unit);
+                    return;
+                }
+
+                if (deleteBtn) {
+                    const { id, name } = deleteBtn.dataset;
+                    openDeleteModal(id, name);
+                    return;
+                }
+            });
+        }
+        
+        // --- OPTIMIZATION: Group Filter Listeners ---
+        function setupFilterListeners() {
+            searchInventoryInput.addEventListener('input', renderInventoryTable);
+            filterCategoryInput.addEventListener('change', renderInventoryTable);
+            filterMaterialHistoryInput.addEventListener('change', renderHistoryTable);
+            filterDateStartInput.addEventListener('change', renderHistoryTable);
+            filterDateEndInput.addEventListener('change', renderHistoryTable);
+            chartFilterInput.addEventListener('change', renderUsageChart);
+        }
+        
+        // --- BUGFIX: Logic Loophole Fix ---
+        function setupModalListeners() {
+            qtyAddInput.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value) || 0;
+                qtyUseInput.disabled = value > 0;
+            });
+
+            qtyUseInput.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value) || 0;
+                qtyAddInput.disabled = value > 0;
+            });
+        }
+
+
+        // --- MODAL & NAVIGATION ---
+
+        // Navigation
+        document.querySelector('nav').addEventListener('click', (e) => {
+            if (e.target.matches('.nav-button')) {
+                const view = e.target.dataset.view;
+                switchView(view);
+            }
+        });
+
+        function switchView(view) {
+            currentView = view;
+            document.querySelectorAll('.view-section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            const activeView = document.getElementById(`${view}-view`);
+            if (activeView) {
+                activeView.classList.remove('hidden');
+            }
+            document.querySelectorAll('.nav-button').forEach(button => {
+                if (button.dataset.view === view) {
+                    button.classList.add('bg-blue-100', 'text-blue-700');
+                } else {
+                    button.classList.remove('bg-blue-100', 'text-blue-700');
+                }
+            });
+            
+            if (view === 'dashboard') {
+                renderUsageChart();
+            }
+        }
+
+        // Update Stock Modal (FIX: Robust closing, added unit)
+        function openUpdateModal(id, name, qty, unit) {
+            document.getElementById('update-material-id').value = id;
+            document.getElementById('update-modal-material-name').textContent = name;
+            document.getElementById('update-modal-current-qty').textContent = parseFloat(qty).toFixed(2);
+            document.getElementById('update-modal-unit').textContent = unit;
+            
+            // Reset form and disabled states
+            document.getElementById('update-stock-form').reset();
+            qtyAddInput.disabled = false;
+            qtyUseInput.disabled = false;
+            
+            const modal = document.getElementById('update-stock-modal');
+            const content = document.getElementById('update-modal-content');
+            
+            modal.classList.remove('hidden');
+            content.classList.remove('close');
+            modal.classList.remove('close');
+            content.classList.add('open');
+            modal.classList.add('open');
+        }
+        function closeUpdateModal() {
+            const modal = document.getElementById('update-stock-modal');
+            const content = document.getElementById('update-modal-content');
+
+            content.classList.remove('open');
+            modal.classList.remove('open');
+            content.classList.add('close');
+            modal.classList.add('close');
+
+            function onAnimationEnd() {
+                modal.classList.add('hidden');
+                modal.removeEventListener('animationend', onAnimationEnd);
+            }
+            modal.addEventListener('animationend', onAnimationEnd);
+        }
+        document.getElementById('close-update-modal').addEventListener('click', closeUpdateModal);
+
+        // Delete Confirm Modal (FIX: Robust closing)
+        function openDeleteModal(id, name) {
+            document.getElementById('delete-modal-material-name').textContent = name;
+            document.getElementById('confirm-delete-button').dataset.id = id;
+            
+            const modal = document.getElementById('delete-confirm-modal');
+            const content = document.getElementById('delete-modal-content');
+
+            modal.classList.remove('hidden');
+            content.classList.remove('close');
+            modal.classList.remove('close');
+            content.classList.add('open');
+            modal.classList.add('open');
+        }
+        function closeDeleteModal() {
+            const modal = document.getElementById('delete-confirm-modal');
+            const content = document.getElementById('delete-modal-content');
+
+            content.classList.remove('open');
+            modal.classList.remove('open');
+            content.classList.add('close');
+            modal.classList.add('close');
+            
+            function onAnimationEnd() {
+                modal.classList.add('hidden');
+                modal.removeEventListener('animationend', onAnimationEnd);
+            }
+            modal.addEventListener('animationend', onAnimationEnd);
+        }
+        document.getElementById('cancel-delete-button').addEventListener('click', closeDeleteModal);
+
+        // --- UTILITY FUNCTIONS ---
+
+        function setLoading(isLoading) {
+            const overlay = document.getElementById('loading-overlay');
+            if (isLoading) {
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+        
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgColor, textColor;
+            if (type === 'error') {
+                bgColor = 'bg-red-600';
+                textColor = 'text-white';
+            } else if (type === 'warning') {
+                bgColor = 'bg-yellow-500';
+                textColor = 'text-white';
+            } else {
+                bgColor = 'bg-green-600';
+                textColor = 'text-white';
+            }
+            
+            toast.className = `p-4 rounded-lg shadow-md ${bgColor} ${textColor} text-sm font-medium toast-in`;
+            toast.textContent = message;
+            
+            container.appendChild(toast);
+            
+            // Self-destruct
+            setTimeout(() => {
+                toast.classList.remove('toast-in');
+                toast.classList.add('toast-out');
+                setTimeout(() => {
+                     toast.remove();
+                }, 500); // Wait for animation
+            }, 3000);
+        }
+        
+        // --- OPTIMIZATION: Cache DOM elements on load ---
+        function cacheDOMElements() {
+            inventoryTbody = document.getElementById('inventory-table-body');
+            historyTbody = document.getElementById('history-table-body');
+            searchInventoryInput = document.getElementById('search-inventory');
+            filterCategoryInput = document.getElementById('filter-category-inventory');
+            filterMaterialHistoryInput = document.getElementById('filter-material-history');
+            filterDateStartInput = document.getElementById('filter-date-start');
+            filterDateEndInput = document.getElementById('filter-date-end');
+            chartFilterInput = document.getElementById('chart-material-filter');
+            qtyAddInput = document.getElementById('quantity-to-add');
+            qtyUseInput = document.getElementById('quantity-to-use');
+            addMaterialForm = document.getElementById('add-material-form');
+        }
+
+        // --- APP ENTRY POINT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            cacheDOMElements(); // OPTIMIZATION
+            setupModalListeners(); // BUGFIX
+            setupTableListeners(); // OPTIMIZATION
+            setupFilterListeners(); // OPTIMIZATION
+            
+            // Setup main form listeners
+            addMaterialForm.addEventListener('submit', handleAddMaterialSubmit);
+            document.getElementById('update-stock-form').addEventListener('submit', handleUpdateStockSubmit);
+            document.getElementById('confirm-delete-button').addEventListener('click', handleConfirmArchive);
+            document.getElementById('export-csv-button').addEventListener('click', handleExportCSV);
+            
+            initializeFirebase();
+        });
+
+    </script>
+</body>
+</html>
